@@ -1,0 +1,23 @@
+# 按目标机实际路径调整：音频用户 UID、D-Bus 与 Pulse 套接字位置、音乐目录。
+services:
+  soundisle:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: soundisle:latest
+    restart: unless-stopped
+    network_mode: bridge
+    ports:
+      - "8410:8410"          # 建议仅开放给受信局域网；外网部署务必 -token
+    volumes:
+      - /srv/music:/music:ro                       # 音乐目录只读
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket   # BlueZ 控制（可用代理收窄权限）
+      - /run/user/1200/pulse/native:/run/audio/native             # pipewire-pulse 套接字（UID 按宿主机音频用户调整）
+      - soundisle-state:/var/lib/soundisle                         # 队列/收藏与 mpv IPC 套接字
+    environment:
+      PULSE_SERVER: unix:/run/audio/native
+      # SOUNDISLE_TOKEN: change-me
+      # SOUNDISLE_ORIGINS: http://192.168.1.10:8410
+
+volumes:
+  soundisle-state:

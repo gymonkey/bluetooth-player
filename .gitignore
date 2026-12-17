@@ -1,0 +1,5 @@
+/soundisle
+/fakempv
+*.sock
+state.json
+node_modules/

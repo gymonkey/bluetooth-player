@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>声屿 SoundIsle · 蓝牙音乐控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23fa632f'/%3E%3Cpath d='M9 12v8m4.5-11v14M18 8v16m4.5-12v8' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<header><div class="wrap head">
+<button class="brand" data-do="home" aria-label="声屿 SoundIsle 首页"><svg viewBox="0 0 39 40"><path d="M3 16v8m6-15v19M15 4v27m6-19v24m6-28v21m6-15v10" stroke-width="4.1"/></svg>SoundIsle</button>
+<nav>
+<button data-do="home" class="active"><i data-i="grid"></i>控制台</button>
+<button data-do="library"><i data-i="music"></i>音乐库</button>
+<button data-do="devices"><i data-i="bt"></i>蓝牙设备</button>
+</nav>
+<div class="tools"><button data-do="about" class="status"><b class="dot" id="wsdot"></b><span id="hostname">连接中…</span></button><span class="sep"></span><button class="ic" aria-label="设置" data-do="settings"><i data-i="settings"></i></button></div>
+</div></header>
+<main class="wrap">
+<section class="grid" id="dashboard">
+<div class="card panel">
+<div class="between bar"><h2 class="row label"><span class="indicator" id="signal"><b></b><b></b><b></b><b></b></span>当前播放</h2><button class="ghost" data-do="queue"><i data-i="queue"></i>播放队列</button></div>
+<div class="now"><img class="art" id="art" alt="专辑封面"><div class="player">
+<div class="between"><div class="meta"><h1 class="ellipsis" id="song">未选择曲目</h1><p class="sub ellipsis" id="desc">从下方音乐库选择歌曲</p></div><button id="fav" class="ic like" aria-label="收藏当前音乐" data-do="fav"><i data-i="heart"></i></button></div>
+<div class="wavebox"><div class="wave" id="wave" role="slider" tabindex="0" aria-label="播放进度" aria-valuemin="0"><i style="height:30%"></i><i style="height:55%"></i><i style="height:40%"></i></div><div class="times between"><span class="accent" id="elapsed">00:00</span><span id="total">--:--</span></div></div>
+<div class="ctrl">
+<button class="side" data-do="shuffle" id="shuffle" aria-label="随机播放" title="随机播放"><i data-i="shuffle"></i></button>
+<button class="step" data-do="prev" aria-label="上一首" title="上一首"><i data-i="prev"></i></button>
+<button class="play" data-do="play" id="play" aria-label="播放"></button>
+<button class="step" data-do="next" aria-label="下一首" title="下一首"><i data-i="next"></i></button>
+<button class="side" id="repeat" data-do="repeat" aria-label="循环模式" title="循环模式"><i data-i="repeat"></i></button>
+</div>
+</div></div></div>
+<div class="card panel output">
+<div class="between bar"><h2 class="row label"><i data-i="speaker"></i>输出设备</h2><button data-do="switch" class="switch" aria-label="切换设备"><i data-i="swap"></i>切换设备</button></div>
+<div id="product" class="product"></div><div class="details"><h3 id="deviceName">未连接设备</h3><div class="info" id="connection">请选择蓝牙音箱</div></div>
+<div class="meter"><button data-do="mute" class="ic" aria-label="静音" id="mute"></button><input type="range" id="volume" min="0" max="100" value="65" aria-label="音量"><output id="level">65%</output></div>
+</div></section>
+<section id="library" class="card library">
+<div class="between libtop"><h2 class="row label"><i data-i="folder"></i>本地音乐<span class="count" id="count"></span></h2>
+<div class="filters row"><label class="row search"><i data-i="search"></i><input id="search" type="search" placeholder="搜索歌曲、艺术家" aria-label="搜索音乐"></label>
+<button data-do="rescan" class="outline"><i data-i="scan"></i>重新扫描</button><button class="ic outline" data-do="sort" aria-label="歌曲排序" title="歌曲排序"><i data-i="sort"></i></button></div></div>
+<div id="tabs" class="tabs" hidden></div>
+<div class="listrow labels"><div class="num">#</div><span>歌曲</span><span class="desktop">艺术家</span><span class="desktop">专辑</span><span>时长</span><span></span></div>
+<div id="list"></div></section>
+<section id="devices" hidden></section>
+<div class="foot between"><span class="row"><i data-i="server"></i>SoundIsle &nbsp;·&nbsp; 蓝牙音乐控制台</span><button data-do="about">服务状态 <i data-i="info"></i></button></div>
+</main>
+<dialog id="dialog" aria-labelledby="dtitle"><div class="dialogtop between"><h2 id="dtitle"></h2><button class="ic" data-do="close" aria-label="关闭"><i data-i="x"></i></button></div><div class="dbody" id="dbody"></div></dialog>
+<div class="pop" id="pop" hidden></div><div class="toast" id="toast" role="status"></div>
+<script src="/assets/app.js"></script>
+</body>
+</html>
