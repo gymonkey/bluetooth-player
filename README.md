@@ -39,6 +39,15 @@
 
 1. **BlueZ**：安装并启动 `bluetoothd`，适配器支持经典蓝牙并以 A2DP Source 发送音频（仅 BLE 的硬件无法使用）。
 2. **音频服务**：`pipewire-pulse` 常驻（无桌面登录也可用），确保应用用户有权访问 `PULSE_SERVER` 指向的套接字。
+   - 必须安装 **`libspa-0.2-bluetooth`**（PipeWire 蓝牙插件）。缺失时 BlueZ 上没有 A2DP 端点，连接音箱会报 `br-connection-unknown`，bluetoothd 日志为 `a2dp-sink profile connect failed … Protocol not available`。可用 `bluetoothctl show` 检查适配器 UUID 中是否出现 `Audio Source`。
+   - 无头运行时，WirePlumber 默认只为有活动座席的用户启用蓝牙。需为音频用户添加 `~/.config/wireplumber/wireplumber.conf.d/80-headless-bluez.conf`：
+     ```
+     wireplumber.profiles = {
+       main = {
+         monitor.bluez.seat-monitoring = disabled
+       }
+     }
+     ```
 3. **D-Bus**：应用需访问系统总线 `/run/dbus/system_bus_socket`；只读挂载无法限制总线方法调用，建议用代理或策略只放行所需 BlueZ 调用。
 4. 音频服务可能在设备消失时自动迁移播放流，需在目标机配置并验证**禁止回落到其他输出**（WirePlumber 蓝牙策略）。
 

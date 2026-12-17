@@ -96,7 +96,11 @@ func (m *Manager) probe(ctx context.Context) []Output {
 }
 
 // parseBluetoothName 从 pulse/pipewire 输出名中提取归一化蓝牙地址。
-// 例：pulse/bluez_sink.5C_EB_68_11_22_33.a2dp_sink、bluez_output.5c_eb_68_11_22_33.1
+// 不同版本格式不同，例：
+//
+//	pulse/bluez_sink.5C_EB_68_11_22_33.a2dp_sink
+//	bluez_output.5c_eb_68_11_22_33.1
+//	pulse/bluez_output.1C:3B:01:73:2C:02   （PipeWire 1.x：冒号分隔、无后缀）
 func parseBluetoothName(name string) (string, bool) {
 	for _, prefix := range []string{"bluez_sink.", "bluez_output."} {
 		i := strings.Index(name, prefix)
@@ -104,12 +108,11 @@ func parseBluetoothName(name string) (string, bool) {
 			continue
 		}
 		rest := name[i+len(prefix):]
-		dot := strings.IndexByte(rest, '.')
-		if dot <= 0 {
-			continue
+		if dot := strings.IndexByte(rest, '.'); dot >= 0 {
+			rest = rest[:dot]
 		}
-		mac := rest[:dot]
-		if bt.IsBluetoothMAC(strings.ReplaceAll(strings.ToUpper(mac), "_", ":")) {
+		mac := strings.ToUpper(strings.ReplaceAll(rest, "_", ":"))
+		if bt.IsBluetoothMAC(mac) {
 			return bt.MACKey(mac), true
 		}
 	}

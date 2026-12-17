@@ -1,9 +1,14 @@
 # SoundIsle 声屿 · k0s 单节点部署清单
 # 宿主机前提（见 README「宿主机前提」）：
 #   - bluetoothd 已启用（sudo systemctl enable --now bluetooth）
+#   - 已安装 libspa-0.2-bluetooth（PipeWire 蓝牙插件；缺失时 BlueZ 无 A2DP 端点，
+#     连接报 br-connection-unknown / "Protocol not available"）
 #   - PipeWire 无头栈以 uid 1200（sound 用户）运行并启用 linger，
-#     pulse 套接字位于 /run/user/1200/pulse/native
+#     pulse 套接字位于 /run/user/1200/pulse/native；
+#     WirePlumber 需关闭座席检测（monitor.bluez.seat-monitoring = disabled），
+#     否则无登录会话的用户不会启用蓝牙音频
 #   - 音乐目录 /srv/music；D-Bus 系统总线 /run/dbus/system_bus_socket
+#   - 状态目录：sudo install -d -o 1200 -g 1200 /var/lib/soundisle
 #
 # 部署：kubectl apply -f deploy/k8s/soundisle.yaml
 ---
@@ -75,7 +80,7 @@ spec:
             - name: dbus
               mountPath: /run/dbus/system_bus_socket
             - name: pulse
-              mountPath: /run/audio/native
+              mountPath: /run/audio
             - name: state
               mountPath: /var/lib/soundisle
       volumes:
@@ -88,10 +93,13 @@ spec:
             path: /run/dbus/system_bus_socket
             type: Socket
         - name: pulse
+          # 挂目录而非套接字文件：PipeWire 重启会重建 native 套接字，
+          # 挂单个文件会让容器继续指向已删除的旧 inode
           hostPath:
-            path: /run/user/1200/pulse/native
-            type: Socket
+            path: /run/user/1200/pulse
+            type: Directory
         - name: state
+          # 宿主机需预先 chown 1200:1200（hostPath 由 kubelet 以 root 创建，容器以 uid 1200 写入）
           hostPath:
             path: /var/lib/soundisle
             type: DirectoryOrCreate
