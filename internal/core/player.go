@@ -67,11 +67,17 @@ func (c *Coordinator) Play(trackID string) error {
 		return fmt.Errorf("无法暂停播放器: %w", err)
 	}
 	if !resumeSame {
-		opts := ""
+		// 起播位置经 start 属性传入：mpv 0.38 起 loadfile 第三参数是播放列表索引，
+		// 选项要放第四位，旧写法 loadfile <url> replace <opts> 会被拒为 invalid parameter。
+		// start 对后续文件持续生效，所以无起播位置时要显式重置为 none。
+		start := "none"
 		if startPos > 0 {
-			opts = fmt.Sprintf("start=%.2f", startPos)
+			start = fmt.Sprintf("%.2f", startPos)
 		}
-		if _, err := c.ipc("loadfile", path, "replace", opts); err != nil {
+		if _, err := c.ipc("set_property", "start", start); err != nil {
+			return fmt.Errorf("设置起播位置失败: %w", err)
+		}
+		if _, err := c.ipc("loadfile", path, "replace"); err != nil {
 			return fmt.Errorf("加载曲目失败: %w", err)
 		}
 		c.mu.Lock()

@@ -28,6 +28,7 @@ type player struct {
 	pos     float64
 	dur     float64
 	path    string
+	start   float64 // start 属性，对下一次 loadfile 生效
 	eofSent bool
 
 	conns map[net.Conn]struct{}
@@ -193,6 +194,14 @@ func execCommand(p *player, cmd []any, defDur float64) (any, string) {
 			if v, ok := cmd[2].(string); ok {
 				p.device = v
 			}
+		case "start":
+			// 与 mpv 一致：取值为秒数或 none，作用于之后加载的文件
+			v, _ := cmd[2].(string)
+			if v == "none" {
+				p.start = 0
+			} else if _, err := fmt.Sscanf(v, "%f", &p.start); err != nil {
+				return nil, "invalid parameter"
+			}
 		default:
 			return nil, "unsupported property " + key
 		}
@@ -203,18 +212,17 @@ func execCommand(p *player, cmd []any, defDur float64) (any, string) {
 		if len(cmd) < 2 {
 			return nil, "loadfile 需要 path"
 		}
-		path, _ := cmd[1].(string)
-		p.path = path
-		p.pos = 0
-		p.dur = defDur
-		p.eofSent = false
+		// 与 mpv 0.38+ 一致：第三参数为播放列表索引，必须是整数
 		if len(cmd) >= 4 {
-			if opts, ok := cmd[3].(string); ok && len(opts) > 6 && opts[:6] == "start=" {
-				var start float64
-				fmt.Sscanf(opts[6:], "%f", &start)
-				p.pos = start
+			if _, ok := cmd[3].(float64); !ok {
+				return nil, "invalid parameter"
 			}
 		}
+		path, _ := cmd[1].(string)
+		p.path = path
+		p.pos = p.start
+		p.dur = defDur
+		p.eofSent = false
 		go func() {
 			time.Sleep(150 * time.Millisecond)
 			p.send("file-loaded", nil)
