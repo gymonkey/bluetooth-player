@@ -327,7 +327,29 @@ func dbusErrText(err error) string {
 	if i := strings.LastIndex(msg, ": "); i >= 0 && strings.Contains(msg, ".Error.") {
 		msg = msg[i+2:]
 	}
-	return msg
+	return bluetoothErrText(msg)
+}
+
+// bluetoothErrText 把 BlueZ 的底层错误码翻译为可操作的提示。
+func bluetoothErrText(msg string) string {
+	switch {
+	case strings.Contains(msg, "br-connection-unknown"):
+		return "音箱拒绝了连接：请确认它没有连着其他手机/App，长按进入配对模式后重试；仍失败请删除配对记录重新配对"
+	case strings.Contains(msg, "br-connection-page-timeout"), strings.Contains(msg, "Connection attempt failed"):
+		return "音箱无响应：请确认已开机且在附近，必要时长按进入配对模式后重试"
+	case strings.Contains(msg, "br-connection-profile-unavailable"):
+		return "音箱暂无可用音频通道：请断开其与其他设备的连接后重试"
+	case strings.Contains(msg, "br-connection-in-progress"):
+		return "连接正在进行中，请稍候"
+	case strings.Contains(msg, "br-connection-busy"), strings.Contains(msg, "br-connection-refused"):
+		return "音箱正忙或拒绝连接：请断开其他设备的连接后重试"
+	case strings.Contains(msg, "AlreadyExists"):
+		return "设备已在配对中"
+	case strings.Contains(msg, "No such device"):
+		return "设备不可见：请扫描后重试"
+	default:
+		return msg
+	}
 }
 
 func (b *BlueZ) watchSignals(logger *slog.Logger) {
