@@ -192,6 +192,7 @@ func deviceFromProps(path dbus.ObjectPath, props map[string]dbus.Variant) *Devic
 		Paired:    getBool("Paired"),
 		Trusted:   getBool("Trusted"),
 		Connected: getBool("Connected"),
+		Path:      string(path),
 	}
 }
 
@@ -199,21 +200,26 @@ func macToPath(mac string) string {
 	return strings.ToUpper(strings.ReplaceAll(mac, ":", "_"))
 }
 
-func (b *BlueZ) devicePath(id string) dbus.ObjectPath {
-	return dbus.ObjectPath("/org/bluez/" + macToPath(id) + "/dev_" + macToPath(id))
+// devicePath 从设备缓存取真实对象路径。
+func (b *BlueZ) devicePath(id string) (dbus.ObjectPath, bool) {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	d, ok := b.devices[id]
+	if !ok || d.Path == "" {
+		return "", false
+	}
+	return dbus.ObjectPath(d.Path), true
 }
 
 func (b *BlueZ) require(id string) (dbus.BusObject, error) {
 	if !b.Available() {
 		return nil, fmt.Errorf("蓝牙子系统不可用: %s", b.Reason())
 	}
-	b.mu.RLock()
-	_, ok := b.devices[id]
-	b.mu.RUnlock()
+	path, ok := b.devicePath(id)
 	if !ok {
 		return nil, fmt.Errorf("未找到设备 %s，请先扫描", id)
 	}
-	return b.conn.Object(bluezName, b.devicePath(id)), nil
+	return b.conn.Object(bluezName, path), nil
 }
 
 // Scan 限时扫描；优先按 audio 传输过滤，仅发现音频设备。

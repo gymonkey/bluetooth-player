@@ -11,6 +11,8 @@ type Device struct {
 	Paired    bool   `json:"paired"`
 	Trusted   bool   `json:"trusted"`
 	Connected bool   `json:"connected"`
+	// Path 是 BlueZ 上的原始对象路径（/org/bluez/hci0/dev_XX…），仅内部使用
+	Path string `json:"-"`
 }
 
 // Manager 抽象设备管理能力。
