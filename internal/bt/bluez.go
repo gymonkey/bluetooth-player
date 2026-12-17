@@ -358,10 +358,11 @@ func (b *BlueZ) registerAgent() error {
 		return err
 	}
 	mgr := b.conn.Object(bluezName, "/org/bluez")
-	if err := mgr.Call(agentMgrIface+".RegisterAgent", 0, agentPath, "NoInputNoOutput").Err; err != nil {
+	// BlueZ 要求 agent 路径为 object path 类型（签名 o），传 string 会签名不匹配
+	if err := mgr.Call(agentMgrIface+".RegisterAgent", 0, dbus.ObjectPath(agentPath), "NoInputNoOutput").Err; err != nil {
 		return err
 	}
-	if err := mgr.Call(agentMgrIface+".RequestDefaultAgent", 0, agentPath).Err; err != nil {
+	if err := mgr.Call(agentMgrIface+".RequestDefaultAgent", 0, dbus.ObjectPath(agentPath)).Err; err != nil {
 		return err
 	}
 	return nil

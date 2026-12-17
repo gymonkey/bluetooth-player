@@ -1,0 +1,147 @@
+# SoundIsle 声屿 · k0s 单节点部署清单
+# 宿主机前提（见 README「宿主机前提」）：
+#   - bluetoothd 已启用（sudo systemctl enable --now bluetooth）
+#   - PipeWire 无头栈以 uid 1200（sound 用户）运行并启用 linger，
+#     pulse 套接字位于 /run/user/1200/pulse/native
+#   - 音乐目录 /srv/music；D-Bus 系统总线 /run/dbus/system_bus_socket
+#
+# 部署：kubectl apply -f deploy/k8s/soundisle.yaml
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: soundisle
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: soundisle
+  namespace: soundisle
+  labels:
+    app.kubernetes.io/name: soundisle
+spec:
+  replicas: 1 # 播放器为全局单例状态，不扩副本
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: soundisle
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: soundisle
+    spec:
+      containers:
+        - name: soundisle
+          image: ghcr.io/gymonkey/bluetooth-player:latest
+          imagePullPolicy: Always
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1200 # 与宿主机 sound 用户同 UID，PipeWire 套接字按 UID 信任
+            runAsGroup: 1200
+            # Ubuntu 默认容器 AppArmor 策略会拦截对系统 D-Bus 的调用；
+            # 需要放开才能经 BlueZ 管理蓝牙（容器仍以非 root 运行、音乐目录只读）
+            appArmorProfile:
+              type: Unconfined
+          env:
+            - name: PULSE_SERVER
+              value: unix:/run/audio/native
+          ports:
+            - name: http
+              containerPort: 8410
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: music
+              mountPath: /music
+              readOnly: true
+            - name: dbus
+              mountPath: /run/dbus/system_bus_socket
+            - name: pulse
+              mountPath: /run/audio/native
+            - name: state
+              mountPath: /var/lib/soundisle
+      volumes:
+        - name: music
+          hostPath:
+            path: /srv/music
+            type: Directory
+        - name: dbus
+          hostPath:
+            path: /run/dbus/system_bus_socket
+            type: Socket
+        - name: pulse
+          hostPath:
+            path: /run/user/1200/pulse/native
+            type: Socket
+        - name: state
+          hostPath:
+            path: /var/lib/soundisle
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: soundisle
+  namespace: soundisle
+  labels:
+    app.kubernetes.io/name: soundisle
+spec:
+  selector:
+    app.kubernetes.io/name: soundisle
+  ports:
+    - name: http
+      port: 8410
+      targetPort: http
+---
+# 通过既有 Traefik Gateway 暴露（与 gopeed 路由同一模式）：
+# web(8000/http) + websecure(8443/https)，证书由 traefik 侧统一配置
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: soundisle
+  namespace: soundisle
+  labels:
+    app.kubernetes.io/name: soundisle
+spec:
+  hostnames:
+    - player.lmxkh.win
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: traefik-gateway
+      namespace: traefik
+      sectionName: web
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: traefik-gateway
+      namespace: traefik
+      sectionName: websecure
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: soundisle
+          port: 8410
+          weight: 1
+      matches:
+        - path:
+            type: PathPrefix
+            value: /
