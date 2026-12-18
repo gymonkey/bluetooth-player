@@ -43,7 +43,14 @@ func newTestCore(t *testing.T) *Coordinator {
 	t.Helper()
 	root := projectRoot(t)
 	stateDir := t.TempDir()
-	socket := filepath.Join(stateDir, "mpv.sock")
+	// macOS 的 Unix 套接字路径上限约 104 字节，t.TempDir() 含测试名常超限，
+	// 套接字单独放短目录（/tmp/si-XXXX）
+	sockDir, err := os.MkdirTemp("/tmp", "si-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(sockDir) })
+	socket := filepath.Join(sockDir, "mpv.sock")
 	t.Setenv("FAKEMPV_DURATION", "3")
 	fakeBin := buildFakeMPV(t)
 
@@ -199,4 +206,47 @@ func TestVolumeAndMode(t *testing.T) {
 		t.Fatalf("模式设置未生效: %+v", p)
 	}
 	_ = context.Background()
+}
+
+// 从音乐库点播队列外的曲目：队列应以曲库顺序重建，播完接着播下一首而不是跳回首曲。
+func TestPlayOutsideQueueAdvancesInOrder(t *testing.T) {
+	c := newTestCore(t)
+	lib := c.Library()
+	all := lib.All()
+	if len(all) != 4 {
+		t.Fatalf("测试曲库应为 4 首，实际 %d", len(all))
+	}
+	if err := c.SelectDevice("5C:EB:68:11:22:33"); err != nil {
+		t.Fatalf("选择设备失败: %v", err)
+	}
+	waitFor(t, func() bool { return c.Snapshot().Device != nil && c.Snapshot().Device.State == DevReady }, "输出就绪")
+
+	// 把队列换成只有前两首（模拟旧的 3 首测试队列与曲库不一致）
+	if err := c.SetQueue([]string{all[0].ID, all[1].ID}); err != nil {
+		t.Fatalf("设置队列失败: %v", err)
+	}
+	// 点播队列外的第 3 首
+	if err := c.Play(all[2].ID); err != nil {
+		t.Fatalf("播放失败: %v", err)
+	}
+	if q := c.Queue(); len(q) != len(all) {
+		t.Fatalf("点播队列外曲目后队列应重建为全库 %d 首，实际 %d 首", len(all), len(q))
+	}
+	// fakempv 3 秒后 EOF，顺序模式应推进到曲库的下一首（第 4 首）
+	waitFor(t, func() bool {
+		p := c.Snapshot().Player
+		return p.Track != nil && p.Track.ID == all[3].ID && p.State == StatePlaying
+	}, "顺序推进到下一首")
+}
+
+// 点播曲目不在队列且不在曲库：拒绝。
+func TestPlayUnknownTrack(t *testing.T) {
+	c := newTestCore(t)
+	if err := c.SelectDevice("5C:EB:68:11:22:33"); err != nil {
+		t.Fatalf("选择设备失败: %v", err)
+	}
+	waitFor(t, func() bool { return c.Snapshot().Device != nil && c.Snapshot().Device.State == DevReady }, "输出就绪")
+	if err := c.Play("t_nonexistent"); err != ErrTrackNotFound {
+		t.Fatalf("未知曲目应返回 ErrTrackNotFound，实际 %v", err)
+	}
 }

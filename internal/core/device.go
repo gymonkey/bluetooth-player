@@ -104,6 +104,11 @@ func (c *Coordinator) connectFlow(id string, resume bool) {
 		fail(errors.New("无法把播放器输出指向该音箱"))
 		return
 	}
+	// 新连接的蓝牙音箱在音频服务侧默认只有约 40% 音量；这里由程序统一拉满，
+	// 音量只由播放器（网页滑块）控制，对每台设备都一样
+	if err := c.aud.EnsureFullVolume(out.Name); err != nil {
+		c.log.Warn("设置输出音量失败", "output", out.Name, "err", err)
+	}
 	c.mu.Lock()
 	c.outDevice = out.Name
 	c.devState = DevReady
@@ -272,6 +277,9 @@ func (c *Coordinator) waitForOutputAfterReconnect(id string) {
 	}
 	if _, err := c.ipc("set_property", "audio-device", out.Name); err != nil {
 		return
+	}
+	if err := c.aud.EnsureFullVolume(out.Name); err != nil {
+		c.log.Warn("设置输出音量失败", "output", out.Name, "err", err)
 	}
 	c.mu.Lock()
 	c.outDevice = out.Name

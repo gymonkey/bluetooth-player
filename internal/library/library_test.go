@@ -77,3 +77,23 @@ func TestPathOfRejectsUnknown(t *testing.T) {
 		t.Fatal("未知 ID 不应返回路径")
 	}
 }
+
+func TestNaturalSort(t *testing.T) {
+	cases := []struct {
+		a, b string
+		want bool
+	}{
+		{"P1 E01-狐假虎威.mp3", "P2 E02-塞翁失马.mp3", true},
+		{"P2 E02-塞翁失马.mp3", "P10 E10-鹊巢鸠占.mp3", true},
+		{"P10 E10-鹊巢鸠占.mp3", "P100 E100-乘龙佳婿.mp3", true},
+		{"P100 E100-乘龙佳婿.mp3", "P10 E10-鹊巢鸠占.mp3", false},
+		{"P9 E09-自相矛盾.mp3", "P10 E10-鹊巢鸠占.mp3", true},
+		{"01 - Golden Hour.mp3", "02 - 远山来信.mp3", true},
+		{"a01", "a1", false}, // 数值相同：视为相等，不判定小于
+	}
+	for _, c := range cases {
+		if got := naturalLess(c.a, c.b); got != c.want {
+			t.Errorf("naturalLess(%q, %q) = %v，期望 %v", c.a, c.b, got, c.want)
+		}
+	}
+}

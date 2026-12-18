@@ -199,6 +199,7 @@ func (c *Coordinator) restorePersisted() {
 	if len(d.Queue) > 0 {
 		c.queue = append([]string(nil), d.Queue...)
 	}
+	c.queueInit = d.QueueInit || len(d.Queue) > 0
 	c.mu.Unlock()
 }
 

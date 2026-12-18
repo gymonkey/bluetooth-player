@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"soundisle/internal/mpv"
@@ -52,6 +53,20 @@ func (c *Coordinator) Play(trackID string) error {
 	if !ok {
 		c.mu.Unlock()
 		return ErrTrackNotFound
+	}
+	queueChanged := false
+	if !c.inQueueLocked(trackID) {
+		// 当前曲目不在队列中（例如直接从音乐库点播）：以曲库顺序重建队列，
+		// 播完会接着播曲库里的下一首，而不是跳回队列第一首。
+		// 用户手动维护过的队列不受影响——那种情况下曲目本来就在队列里。
+		all := c.lib.All()
+		ids := make([]string, 0, len(all))
+		for _, t := range all {
+			ids = append(ids, t.ID)
+		}
+		c.queue = ids
+		c.queueInit = true
+		queueChanged = true
 	}
 	resumeSame := c.loaded == trackID && c.state != StateStopped
 	startPos := 0.0
@@ -102,8 +117,16 @@ func (c *Coordinator) Play(trackID string) error {
 	c.state = StatePlaying
 	c.posAt = time.Now()
 	c.mu.Unlock()
+	if queueChanged {
+		c.saveUserState()
+	}
 	c.pushState()
 	return nil
+}
+
+// inQueueLocked 判断曲目是否在队列中（调用方持锁）。
+func (c *Coordinator) inQueueLocked(id string) bool {
+	return slices.Contains(c.queue, id)
 }
 
 // Pause 暂停并保留进度。
@@ -240,6 +263,28 @@ func (c *Coordinator) pickNext(end bool) (string, error) {
 		return choices[rand.IntN(len(choices))], nil
 	}
 	if at < 0 {
+		// 当前曲目不在队列里（例如队列被替换过）：按曲库顺序继续，避免跳回队列开头
+		all := c.lib.All()
+		idx := -1
+		for i, t := range all {
+			if t.ID == c.current {
+				idx = i
+				break
+			}
+		}
+		if idx >= 0 {
+			if end && c.mode == ModeRepeatOne {
+				return c.current, nil
+			}
+			next := idx + 1
+			if next >= len(all) {
+				if end && c.mode == ModeOrder {
+					return "", nil
+				}
+				next = 0
+			}
+			return all[next].ID, nil
+		}
 		return c.queue[0], nil
 	}
 	if end && c.mode == ModeRepeatOne {

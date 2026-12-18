@@ -132,6 +132,16 @@ func (m *Manager) FindByKey(ctx context.Context, macKey string) *Output {
 	return nil
 }
 
+// EnsureFullVolume 把所选输出在音频服务侧设为 100%（模拟模式跳过）。
+// 蓝牙音箱新连接时音频服务默认只给约 40%，这里统一拉满，
+// 之后音量只由播放器（网页滑块）控制。
+func (m *Manager) EnsureFullVolume(name string) error {
+	if m.mockFn != nil {
+		return nil
+	}
+	return SinkFullVolume("", name)
+}
+
 // ErrOutputNotFound 表示指定时限内未见对应输出。
 var ErrOutputNotFound = fmt.Errorf("音频输出尚未就绪")
 

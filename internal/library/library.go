@@ -103,6 +103,43 @@ func (l *Library) TriggerRescan() {
 	go l.scan()
 }
 
+// naturalLess 比较两个字符串：连续数字按数值大小比较，其余按字符比较。
+// 使 "P2" 排在 "P10" 之前。
+func naturalLess(a, b string) bool {
+	for a != "" && b != "" {
+		da, db := isDigit(a[0]), isDigit(b[0])
+		if da && db {
+			// 跳过前导零后比较数字长度，再逐位比较
+			an, bn := numericPrefix(a), numericPrefix(b)
+			av := strings.TrimLeft(an, "0")
+			bv := strings.TrimLeft(bn, "0")
+			if len(av) != len(bv) {
+				return len(av) < len(bv)
+			}
+			if av != bv {
+				return av < bv
+			}
+			a, b = a[len(an):], b[len(bn):]
+			continue
+		}
+		if a[0] != b[0] {
+			return a[0] < b[0]
+		}
+		a, b = a[1:], b[1:]
+	}
+	return len(a) < len(b)
+}
+
+func isDigit(c byte) bool { return c >= '0' && c <= '9' }
+
+func numericPrefix(s string) string {
+	i := 0
+	for i < len(s) && isDigit(s[i]) {
+		i++
+	}
+	return s[:i]
+}
+
 func (l *Library) scan() {
 	var files []string
 	_ = filepath.WalkDir(l.root, func(path string, d fs.DirEntry, err error) error {
@@ -158,7 +195,8 @@ func (l *Library) scan() {
 	sort.Slice(results, func(i, j int) bool {
 		a, b := results[i], results[j]
 		if a.RelPath != b.RelPath {
-			return a.RelPath < b.RelPath
+			// 自然排序：P2 排在 P10 前，而不是按字符串序 P1、P10、P100
+			return naturalLess(a.RelPath, b.RelPath)
 		}
 		return a.TrackNo < b.TrackNo
 	})
